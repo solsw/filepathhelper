@@ -8,12 +8,19 @@ import (
 )
 
 func TestRandom(t *testing.T) {
-	got := Random()
+	const length = 10
+	got := Random(length)
 	if got == "" {
 		t.Fatal("Random() returned empty string")
 	}
+	if len(got) != length {
+		t.Errorf("Random() length = %d, want %d", len(got), length)
+	}
 	if strings.ContainsRune(got, filepath.Separator) {
 		t.Errorf("Random() = %q, want base name without path separator", got)
+	}
+	if r := Random(0); r != "" {
+		t.Errorf("Random(0) = %q, want empty string", r)
 	}
 }
 

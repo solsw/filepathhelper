@@ -8,11 +8,14 @@ import (
 	"github.com/solsw/pathhelper"
 )
 
-// Random returns a random name (for directory or file).
-func Random() string {
+// Random returns a random name (for directory or file) of 'length' characters.
+// If 'length' is not positive, empty string is returned.
+func Random(length int) string {
+	if length <= 0 {
+		return ""
+	}
 	const letters = "abcdefghijklmnopqrstuvwxyz0123456789"
-	const randLen = 10
-	b := make([]byte, randLen)
+	b := make([]byte, length)
 	for i := range b {
 		b[i] = letters[rand.Intn(len(letters))]
 	}
