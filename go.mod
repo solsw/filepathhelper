@@ -1,5 +1,5 @@
 module github.com/solsw/filepathhelper
 
-go 1.26
+go 1.27
 
-require github.com/solsw/pathhelper v0.2.0
+require github.com/solsw/pathhelper v0.3.0

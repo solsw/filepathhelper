@@ -4,8 +4,8 @@
 
 Helpers for Go's [path/filepath](https://pkg.go.dev/path/filepath) package.
 
-The functions are separator-aware: they use [`filepath.Separator`](https://pkg.go.dev/path/filepath#Separator),
-so `\` on Windows and `/` on Unix-like systems.
+Path handling follows the operating system where the program runs. The native separator is
+`\` on Windows and `/` on Unix-like systems.
 
 ## Installation
 
@@ -25,8 +25,9 @@ import "github.com/solsw/filepathhelper"
 
 `func Random(length int) string`
 
-Returns a random `length`-character name (lowercase letters and digits) suitable for a directory or file.
-If `length` is not positive, an empty string is returned.
+Generates a file or directory name of exactly `length` lowercase ASCII letters and digits.
+On Windows, it retries if it generates a reserved device name such as `nul` or `com1`.
+A zero or negative length returns `""`.
 
 ```go
 name := filepathhelper.Random(10) // e.g. "a1b2c3d4e5"
@@ -36,15 +37,14 @@ name := filepathhelper.Random(10) // e.g. "a1b2c3d4e5"
 
 `func WithoutExt(path string) string`
 
-Returns `path` without its extension and the corresponding dot.
-If `path` ends with a dot, the dot is removed.
-If `path` has no extension or is empty, `path` is returned unchanged.
+Removes the suffix beginning at the last dot in the final path component, following
+[`filepath.Ext`](https://pkg.go.dev/path/filepath#Ext). A trailing dot also counts as an
+extension. A path with no extension is returned unchanged.
 
 ```go
 filepathhelper.WithoutExt("a/b/c.d") // "a/b/c"
 filepathhelper.WithoutExt("a/b/c.")  // "a/b/c"
-filepathhelper.WithoutExt("a/b/c")   // "a/b/c"
-filepathhelper.WithoutExt("")        // ""
+filepathhelper.WithoutExt(".env")    // ""
 ```
 
 ### ChangeExt
@@ -55,23 +55,28 @@ Changes the extension of `path` to `ext`. `ext` may or may not start with a dot.
 If `path` or `ext` is empty, or `ext` is `"."`, `path` is returned unchanged.
 
 ```go
-filepathhelper.ChangeExt("a/b/c", "d")   // "a/b/c.d"
-filepathhelper.ChangeExt("a/b/c", ".d")  // "a/b/c.d"
-filepathhelper.ChangeExt("a/b/c", "")    // "a/b/c"
-filepathhelper.ChangeExt("a/b/c", ".")   // "a/b/c"
+filepathhelper.ChangeExt("a/b/c", "d")       // "a/b/c.d"
+filepathhelper.ChangeExt("a/b/c.txt", ".md") // "a/b/c.md"
+filepathhelper.ChangeExt("a/b/c", "")        // "a/b/c"
+filepathhelper.ChangeExt("a/b/c", ".")       // "a/b/c"
 ```
 
 ### Split
 
 `func Split(path string) []string`
 
-Splits `path` (using [`filepath.Separator`](https://pkg.go.dev/path/filepath#Separator) as
-separator) into a slice of directory names and the filename.
+Splits a path into components after resolving `.` and `..` lexically. Leading and trailing
+separators are omitted. An empty path, `.`, or `/` yields an empty slice.
+On Windows, `..` at a drive or UNC share root stays at that root. For a UNC path,
+the server and share names are the first two components.
 
 ```go
-// On Windows:
-filepathhelper.Split(`a\b\c.d`) // []string{"a", "b", "c.d"}
-filepathhelper.Split(`a\b\`)    // []string{"a", "b"}
+filepathhelper.Split("a/./b/../c/") // []string{"a", "c"}
+filepathhelper.Split("../logs")     // []string{"..", "logs"}
+
+// Windows
+filepathhelper.Split(`C:\..\logs`)             // []string{"C:", "logs"}
+filepathhelper.Split(`\\server\share\..\logs`) // []string{"server", "share", "logs"}
 ```
 
 ### StartSeparator
@@ -79,6 +84,7 @@ filepathhelper.Split(`a\b\`)    // []string{"a", "b"}
 `func StartSeparator(path string) string`
 
 Returns `path` guaranteed to start with [`filepath.Separator`](https://pkg.go.dev/path/filepath#Separator).
+On Windows, it converts a leading `/` to `\` and preserves the rest of the path.
 If `path` is empty, an empty string is returned.
 
 ```go
@@ -86,6 +92,9 @@ If `path` is empty, an empty string is returned.
 filepathhelper.StartSeparator("a/b/c.d")  // "/a/b/c.d"
 filepathhelper.StartSeparator("/a/b/c.d") // "/a/b/c.d"
 filepathhelper.StartSeparator("")         // ""
+
+// Windows
+filepathhelper.StartSeparator(`/logs/today`) // `\logs/today`
 ```
 
 ### EndSeparator
@@ -93,6 +102,7 @@ filepathhelper.StartSeparator("")         // ""
 `func EndSeparator(path string) string`
 
 Returns `path` guaranteed to end with [`filepath.Separator`](https://pkg.go.dev/path/filepath#Separator).
+On Windows, a path ending in `/` gets a trailing `\` as well.
 If `path` is empty, an empty string is returned.
 
 ```go
@@ -100,4 +110,8 @@ If `path` is empty, an empty string is returned.
 filepathhelper.EndSeparator("/a/b/c.d")  // "/a/b/c.d/"
 filepathhelper.EndSeparator("/a/b/c.d/") // "/a/b/c.d/"
 filepathhelper.EndSeparator("")          // ""
+
+// Windows
+filepathhelper.EndSeparator(`logs\`) // `logs\`
+filepathhelper.EndSeparator(`logs/`) // `logs/\`
 ```

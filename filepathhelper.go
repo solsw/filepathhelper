@@ -16,10 +16,15 @@ func Random(length int) string {
 	}
 	const letters = "abcdefghijklmnopqrstuvwxyz0123456789"
 	b := make([]byte, length)
-	for i := range b {
-		b[i] = letters[rand.Intn(len(letters))]
+	for {
+		for i := range b {
+			b[i] = letters[rand.Intn(len(letters))]
+		}
+		name := string(b)
+		if filepath.IsLocal(name) {
+			return name
+		}
 	}
-	return string(b)
 }
 
 // WithoutExt returns 'path' without extension and corresponding dot.
@@ -50,8 +55,17 @@ func ChangeExt(path, ext string) string {
 
 // Split splits 'path' (using [filepath.Separator] as separator)
 // into slice of strings containing directory names and filename.
+// It resolves "." and ".." while preserving Windows drive and share roots.
 // (E.g. on Windows "a\b\c.d" is split into {"a", "b", "c.d"} slice.)
 func Split(path string) []string {
+	if volume := filepath.VolumeName(path); volume != "" {
+		clean := filepath.Clean(path)
+		if clean == volume+"." {
+			return []string{volume}
+		}
+		// A second, slash-based clean would strip the "." in a Windows device prefix.
+		return strings.FieldsFunc(filepath.ToSlash(clean), func(r rune) bool { return r == '/' })
+	}
 	return pathhelper.Split(filepath.ToSlash(path))
 }
 
@@ -61,10 +75,10 @@ func StartSeparator(path string) string {
 	if path == "" {
 		return ""
 	}
-	if strings.HasPrefix(path, string(filepath.Separator)) {
+	if path[0] == filepath.Separator {
 		return path
 	}
-	return string(filepath.Separator) + path
+	return string(filepath.Separator) + strings.TrimPrefix(path, "/")
 }
 
 // EndSeparator returns 'path' guaranteed to end with [filepath.Separator].
